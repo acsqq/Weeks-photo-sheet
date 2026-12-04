@@ -367,13 +367,50 @@ button { cursor: pointer; }
     return c;
   }
   function refreshSil(st) { st.silW = silhouette(st.img, '#ffffff'); st.silG = silhouette(st.img, '#8f98a5'); }
-  function drawPhoto(c, ph, x, y, w, h) {
+  /* high quality shrink: halve in steps, then a final smooth resize and a light sharpen, so prints stay crisp */
+  function stepDown(src, tw, th) {
+    var cur = src, cw = src.width, chh = src.height;
+    while (cw / 2 >= tw && chh / 2 >= th) {
+      var nw = Math.max(1, Math.round(cw / 2)), nh = Math.max(1, Math.round(chh / 2));
+      var t = document.createElement('canvas'); t.width = nw; t.height = nh;
+      var g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(cur, 0, 0, nw, nh);
+      cur = t; cw = nw; chh = nh;
+    }
+    var o = document.createElement('canvas'); o.width = Math.max(1, tw); o.height = Math.max(1, th);
+    var og = o.getContext('2d'); og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high';
+    og.drawImage(cur, 0, 0, o.width, o.height);
+    return o;
+  }
+  function sharpen(cv, amt) {
+    var w = cv.width, h = cv.height, g = cv.getContext('2d');
+    var im = g.getImageData(0, 0, w, h), d = im.data, src = new Uint8ClampedArray(d), x, y, c;
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      var i = (y * w + x) * 4;
+      for (c = 0; c < 3; c++) {
+        var v = src[i + c] * (1 + 4 * amt) - amt * (src[i + c - 4] + src[i + c + 4] + src[i + c - w * 4] + src[i + c + w * 4]);
+        d[i + c] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+    }
+    g.putImageData(im, 0, 0);
+  }
+  function scaledPhoto(ph, tw, th) {
+    var key = tw + 'x' + th;
+    if (ph.hq && ph.hq.key === key) return ph.hq.cv;
+    var cv = stepDown(ph.img, tw, th);
+    sharpen(cv, 0.3);
+    ph.hq = { key: key, cv: cv };
+    return cv;
+  }
+  function drawPhoto(c, ph, x, y, w, h, hq) {
     var iw = ph.img.width, ih = ph.img.height;
     var s = Math.max(w / iw, h / ih) * ph.zoom, dw = iw * s, dh = ih * s;
     var rx = (dw - w) / 2, ry = (dh - h) / 2;
     c.save();
     c.beginPath(); c.rect(x, y, w, h); c.clip();
-    c.drawImage(ph.img, x + w / 2 - dw / 2 + ph.ox * rx, y + h / 2 - dh / 2 + ph.oy * ry, dw, dh);
+    var px = x + w / 2 - dw / 2 + ph.ox * rx, py = y + h / 2 - dh / 2 + ph.oy * ry;
+    if (hq && dw < iw) c.drawImage(scaledPhoto(ph, Math.round(dw), Math.round(dh)), px, py, dw, dh);
+    else { c.imageSmoothingQuality = 'high'; c.drawImage(ph.img, px, py, dw, dh); }
     c.restore();
   }
   function cssScale() { return canvas.clientWidth ? canvas.clientWidth / canvas.width : 0.35; }
@@ -392,7 +429,7 @@ button { cursor: pointer; }
       var x = (l.x0 + col * (l.cw + l.g)) * k, y = (l.y0 + row * (l.ch + l.g)) * k, w = l.cw * k, h = l.ch * k;
       var ph = S.photos[g];
       if (ph) {
-        drawPhoto(c, ph, x, y, w, h);
+        drawPhoto(c, ph, x, y, w, h, !preview);
       } else if (preview) {
         c.save();
         c.setLineDash([3, 3]); c.strokeStyle = '#a9d9d3'; c.lineWidth = 1;
@@ -431,7 +468,8 @@ button { cursor: pointer; }
       var sw = st.w * k, sh = sw * st.img.height / st.img.width, sx0 = st.x * k - sw / 2, sy0 = st.y * k - sh / 2;
       drawRing(c, st.silG, sx0, sy0, sw, sh, (STK + 0.25) * k);
       drawRing(c, st.silW, sx0, sy0, sw, sh, STK * k);
-      c.drawImage(st.img, sx0, sy0, sw, sh);
+      if (!preview && sw < st.img.width) c.drawImage(stepDown(st.img, Math.round(sw), Math.round(sh)), sx0, sy0, sw, sh);
+      else { c.imageSmoothingQuality = 'high'; c.drawImage(st.img, sx0, sy0, sw, sh); }
       if (preview) {
         stickerCells.push({ i: si, x: sx0, y: sy0, w: sw, h: sh });
         if (S.selS === si) {
@@ -543,10 +581,9 @@ button { cursor: pointer; }
   /* ---------- adding photos and stickers ---------- */
   async function toCanvas(file) {
     var bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    var sc = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
-    var c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(bmp.width * sc)); c.height = Math.max(1, Math.round(bmp.height * sc));
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    var sc = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    var tw = Math.max(1, Math.round(bmp.width * sc)), th = Math.max(1, Math.round(bmp.height * sc));
+    var c = stepDown(bmp, tw, th);
     if (bmp.close) bmp.close();
     return c;
   }
