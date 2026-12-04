@@ -35,16 +35,15 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; border-radius: 0; }
-html { height: 100%; overflow: hidden; background: var(--bar); }
-body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.4; -webkit-text-size-adjust: 100%; }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bar); z-index: 40; }
+html { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bar); }
+body { margin: 0; position: fixed; inset: 0; overscroll-behavior: none; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.4; -webkit-text-size-adjust: 100%; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
 .pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.bar { flex: none; background: var(--bar); color: var(--bar-ink); border-bottom: 1px solid var(--line); }
+.bar { flex: none; background: var(--bar); color: var(--bar-ink); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
 .bar .in { margin: 0 auto; display: flex; align-items: center; gap: 12px; padding-block: 10px; }
 .logo { width: 34px; height: 34px; flex: none; display: block; }
 .bar h1 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -65,12 +64,13 @@ button { cursor: pointer; }
 .mini { display: grid; flex: none; width: 24px; background: #fff; border: 1px solid var(--line); padding: 2px; aspect-ratio: 89 / 119; align-content: center; }
 .mini span { background: var(--accent); box-shadow: 0 0 0 0.5px #fff inset; aspect-ratio: 20 / 23; }
 
-.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.tabs { flex: none; display: flex; gap: 6px; }
-.tab { flex: 1; border: 1px solid var(--line); background: var(--panel); padding: 8px 10px; display: flex; align-items: baseline; justify-content: center; gap: 8px; min-width: 0; }
-.tab b { font-size: 0.9rem; }
+.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+.tabs { flex: none; display: flex; align-items: flex-end; gap: 3px; padding: 0; position: relative; z-index: 2; }
+.tab { flex: 1 1 0; justify-content: center; border: 1px solid var(--line); border-bottom: 0; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--muted); padding: 7px 16px 6px; margin-bottom: 0; display: flex; align-items: baseline; gap: 8px; min-width: 0; position: relative; }
+.tab b { font-size: 0.9rem; font-weight: 700; }
 .tab small { font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
-.tab[aria-selected="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.tab[aria-selected="true"] { background: var(--soft); color: var(--ink); border-color: var(--line); border-top: 3px solid var(--accent); padding-top: 9px; padding-bottom: 8px; margin-bottom: -1px; z-index: 3; }
+.tab[aria-selected="false"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
 .bed { position: relative; flex: 1; min-height: 0; background: var(--soft); border: 1px solid var(--line); padding: 14px; overflow: hidden; }
 #sheet { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff; box-shadow: 0 2px 16px rgba(20,30,50,0.25); touch-action: none; cursor: pointer; }
 
@@ -207,8 +207,8 @@ button { cursor: pointer; }
     </section>
 
     <div class="actions">
-      <label class="btn primary">Add photos<input type="file" id="file" accept="image/*,video/*" multiple></label>
-      <label class="btn">Add sticker<input type="file" id="fileCut" accept="image/*,video/*"></label>
+      <label class="btn primary">Add photos<input type="file" id="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" multiple></label>
+      <label class="btn">Add sticker<input type="file" id="fileCut" accept="image/jpeg,image/png,image/heic,image/heif,image/webp"></label>
       <button type="button" class="btn" id="export">Export</button>
     </div>
   </div>
@@ -289,13 +289,6 @@ button { cursor: pointer; }
       <button type="button" class="btn small" id="reset">Reset to my Weeks size</button>
       <button type="button" class="btn small danger" id="clear">Clear photos and stickers</button>
     </div>
-  </div>
-
-  <div class="group tips">
-    <h3>How it works</h3>
-    <p>Add photos and they fill the boxes in file-name order, one per day. Tap a photo to zoom it or move it earlier or later, and drag it inside its box.</p>
-    <p>A sticker is any photo at any size. Drag it into the empty space, drag a corner circle to resize it, or trace around the subject to print only that.</p>
-    <p>Export saves every sheet that has something on it. Empty boxes print blank, so you can print part of a month.</p>
   </div>
 
   <div class="group tips">
@@ -511,8 +504,7 @@ button { cursor: pointer; }
         var t = document.createElement('button');
         t.type = 'button'; t.className = 'tab'; t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', s === S.sheet ? 'true' : 'false');
         var bt = document.createElement('b'); bt.textContent = 'Sheet ' + (s + 1);
-        var sm = document.createElement('small'); sm.textContent = 'Days ' + a + (b > a ? '–' + b : '');
-        t.appendChild(bt); t.appendChild(sm);
+        t.appendChild(bt);
         t.addEventListener('click', function () { S.sheet = s; S.sel = -1; S.selS = -1; update(); });
         tabs.appendChild(t);
       })(s);
@@ -1013,6 +1005,23 @@ button { cursor: pointer; }
     var list = usedSheets();
     if (!list.length) { toast('Add photos or a sticker first.', true); return; }
     exporting = true;
+    if (!inViewer && navigator.canShare && navigator.share) {
+      try {
+        var files = [];
+        for (var q = 0; q < list.length; q++) {
+          var bb = await sheetBlob(list[q]);
+          if (bb) files.push(new File([bb], 'weeks-photo-sheet-' + (list[q] + 1) + '.png', { type: 'image/png' }));
+        }
+        if (files.length && navigator.canShare({ files: files })) {
+          await navigator.share({ files: files });
+          exporting = false;
+          toast('Exported ' + files.length + (files.length === 1 ? ' sheet.' : ' sheets.'));
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') { exporting = false; toast('Export cancelled.'); return; }
+      }
+    }
     var saved = 0, manual = [], declined = false;
     for (var i = 0; i < list.length; i++) {
       var blob = await sheetBlob(list[i]);
@@ -1033,6 +1042,13 @@ button { cursor: pointer; }
   });
   $('manualClose').addEventListener('click', function () { $('manual').hidden = true; });
 
+  function freshStart() { S.photos = []; S.stickers = []; S.sel = -1; S.selS = -1; S.sheet = 0; closeTracer(); $('manual').hidden = true; update(); }
+  var hiddenAt = 0;
+  window.addEventListener('pageshow', function (e) { if (e.persisted) freshStart(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) freshStart();
+  });
   syncInputs();
   update();
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(redraw).observe($('bed'));
